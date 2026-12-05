@@ -6,11 +6,13 @@ export async function apiFetch<T>(
   options: RequestInit & { token?: string | null } = {},
 ): Promise<T> {
   const { token, headers, ...rest } = options;
+
   const mergedHeaders = new Headers(headers);
 
   if (token) {
     mergedHeaders.set("Authorization", `Bearer ${token}`);
   }
+
   if (
     rest.body &&
     !(rest.body instanceof FormData) &&
@@ -25,6 +27,7 @@ export async function apiFetch<T>(
   });
 
   const data = await res.json().catch(() => ({}));
+
   if (!res.ok) {
     throw new Error(
       typeof data?.error === "string"
@@ -32,18 +35,48 @@ export async function apiFetch<T>(
         : `Request failed (${res.status})`,
     );
   }
+
   return data as T;
 }
 
 export async function uploadMediaFile(
   file: File,
   token: string,
-): Promise<{ url: string; mediaType: "image" }> {
+): Promise<{ url: string; mediaType: "image" | "video" }> {
   const form = new FormData();
   form.append("file", file);
-  return apiFetch<{ url: string; mediaType: "image" }>("/api/media/upload", {
+
+  return apiFetch("/api/media/upload", {
     method: "POST",
     body: form,
     token,
   });
+}
+
+export function formatRelativeTime(iso: string): string {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+
+  if (diffSec < 45) return "now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d`;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function isSafeExternalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
