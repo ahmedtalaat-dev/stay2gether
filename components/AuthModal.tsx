@@ -1,7 +1,9 @@
+"use client";
+
 import { Loader2, Upload, X } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { apiFetch, uploadMediaFile } from "../lib/api";
-import type { UserProfile } from "../types/index";
+import type { UserProfile } from "../types/index.ts";
 
 interface AuthModalProps {
   initialMode?: "signup" | "login";
@@ -201,7 +203,7 @@ export function AuthModal({
                     required
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Ahmed Talaat"
+                    placeholder="Elena Rostova"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
@@ -214,7 +216,7 @@ export function AuthModal({
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="ahmed_talaat"
+                    placeholder="elena_r"
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                 </div>
@@ -228,7 +230,7 @@ export function AuthModal({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ahmed@gmail.com"
+                  placeholder="elena@studio.org"
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -242,7 +244,7 @@ export function AuthModal({
                   maxLength={280}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Software Engineer."
+                  placeholder="What are you building, photographing, or thinking about?"
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
                 />
               </div>
@@ -273,7 +275,7 @@ export function AuthModal({
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="ahmed_talaat"
+                  placeholder="elena_r"
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>

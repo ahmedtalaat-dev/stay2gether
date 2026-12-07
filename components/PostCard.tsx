@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { apiFetch, formatRelativeTime } from "../lib/api";
-import type { CommentItem, PostItem, UserProfile } from "../types/index.ts";
+import type { CommentItem, PostItem, UserProfile } from "../types";
 import { Avatar } from "./Avatar";
 
 interface PostCardProps {
@@ -19,13 +20,13 @@ interface PostCardProps {
   currentUser: UserProfile | null;
   token: string | null;
   onlineUserIds: Set<string>;
+  highlighted?: boolean;
   onRequireAuth: () => void;
   onOpenProfile: (username: string) => void;
   onOpenImage: (url: string, alt: string) => void;
   onOpenShareModal: (post: PostItem) => void;
   onPostDeleted: (postId: string) => void;
   onPostUpdated: (updater: (prev: PostItem) => PostItem) => void;
-  highlighted?: boolean;
 }
 
 export function PostCard({
@@ -33,13 +34,13 @@ export function PostCard({
   currentUser,
   token,
   onlineUserIds,
+  highlighted = false,
   onRequireAuth,
   onOpenProfile,
   onOpenImage,
   onOpenShareModal,
   onPostDeleted,
   onPostUpdated,
-  highlighted = false,
 }: PostCardProps) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -56,9 +57,9 @@ export function PostCard({
       return;
     }
 
-    // Optimistic update
     const nextLiked = !post.isLiked;
     const optimisticCount = post.likesCount + (nextLiked ? 1 : -1);
+
     onPostUpdated((prev) => ({
       ...prev,
       isLiked: nextLiked,
@@ -70,13 +71,13 @@ export function PostCard({
         `/api/posts/${post.id}/like`,
         { method: "POST", token },
       );
+
       onPostUpdated((prev) => ({
         ...prev,
         isLiked: res.isLiked,
         likesCount: res.likesCount,
       }));
     } catch {
-      // Rollback on failure
       onPostUpdated((prev) => ({
         ...prev,
         isLiked: post.isLiked,
@@ -87,13 +88,17 @@ export function PostCard({
 
   const handleAddComment = async (e: FormEvent) => {
     e.preventDefault();
+
     if (!token || !currentUser) {
       onRequireAuth();
       return;
     }
+
     const clean = commentText.trim();
     if (!clean) return;
+
     setSubmittingComment(true);
+
     try {
       const res = await apiFetch<{ comment: CommentItem }>(
         `/api/posts/${post.id}/comments`,
@@ -103,10 +108,16 @@ export function PostCard({
           body: JSON.stringify({ content: clean }),
         },
       );
+
       setCommentText("");
+
       onPostUpdated((prev) => {
         const existing = prev.comments || [];
-        if (existing.some((c) => c.id === res.comment.id)) return prev;
+
+        if (existing.some((comment) => comment.id === res.comment.id)) {
+          return prev;
+        }
+
         return {
           ...prev,
           commentsCount: prev.commentsCount + 1,
@@ -120,28 +131,49 @@ export function PostCard({
 
   const handleDeleteComment = async (commentId: string) => {
     if (!token) return;
-    await apiFetch(`/api/comments/${commentId}`, { method: "DELETE", token });
-    onPostUpdated((prev) => ({
-      ...prev,
-      commentsCount: Math.max(0, prev.commentsCount - 1),
-      comments: (prev.comments || []).filter((c) => c.id !== commentId),
-    }));
+
+    try {
+      await apiFetch(`/api/comments/${commentId}`, {
+        method: "DELETE",
+        token,
+      });
+
+      onPostUpdated((prev) => ({
+        ...prev,
+        commentsCount: Math.max(0, prev.commentsCount - 1),
+        comments: (prev.comments || []).filter(
+          (comment) => comment.id !== commentId,
+        ),
+      }));
+    } catch {
+      // Keep the comment visible if deletion fails.
+    }
   };
 
   const handleDeletePost = async () => {
-    if (!token) return;
-    await apiFetch(`/api/posts/${post.id}`, { method: "DELETE", token });
-    onPostDeleted(post.id);
+    if (!token || !isOwner) return;
+
+    try {
+      await apiFetch(`/api/posts/${post.id}`, {
+        method: "DELETE",
+        token,
+      });
+
+      onPostDeleted(post.id);
+    } catch {
+      // Keep the post visible if deletion fails.
+    }
   };
 
   const handleCopyLink = async () => {
     const shareUrl = `${window.location.origin}/?post=${post.id}`;
+
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback ignored if clipboard restricted
+      // Clipboard may be unavailable in some browsers.
     }
   };
 
@@ -174,7 +206,7 @@ export function PostCard({
         <button
           type="button"
           onClick={() => onOpenProfile(post.author.username)}
-          className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-full"
+          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           <Avatar
             src={post.author.avatarUrl}
@@ -194,15 +226,18 @@ export function PostCard({
               >
                 {post.author.displayName}
               </button>
+
               <span className="text-zinc-500 dark:text-zinc-400 truncate">
                 @{post.author.username}
               </span>
+
               <span
                 className="text-zinc-400 dark:text-zinc-600"
                 aria-hidden="true"
               >
                 ·
               </span>
+
               <time
                 dateTime={post.createdAt}
                 className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400"
@@ -214,7 +249,7 @@ export function PostCard({
             {isOwner && (
               <button
                 type="button"
-                onClick={handleDeletePost}
+                onClick={() => void handleDeletePost()}
                 aria-label="Delete post"
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
@@ -273,6 +308,7 @@ export function PostCard({
                   name={post.originalPost.author.displayName}
                   size="xs"
                 />
+
                 <button
                   type="button"
                   onClick={() =>
@@ -282,21 +318,26 @@ export function PostCard({
                 >
                   {post.originalPost.author.displayName}
                 </button>
+
                 <span className="text-zinc-500">
                   @{post.originalPost.author.username}
                 </span>
+
                 <span aria-hidden="true" className="text-zinc-400">
                   ·
                 </span>
+
                 <span className="font-mono tabular-nums text-zinc-500">
                   {formatRelativeTime(post.originalPost.createdAt)}
                 </span>
               </div>
+
               {post.originalPost.content && (
                 <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
                   {post.originalPost.content}
                 </p>
               )}
+
               {post.originalPost.mediaUrl &&
                 post.originalPost.mediaType !== "video" && (
                   <img
@@ -306,6 +347,7 @@ export function PostCard({
                     className="mt-2.5 w-full max-h-64 object-cover rounded-md border border-zinc-200 dark:border-zinc-800"
                   />
                 )}
+
               {post.originalPost.mediaUrl &&
                 post.originalPost.mediaType === "video" && (
                   <video
@@ -318,11 +360,10 @@ export function PostCard({
             </div>
           )}
 
-          {/* Action Bar */}
           <div className="mt-4 flex items-center justify-between max-w-md text-zinc-500 dark:text-zinc-400">
             <button
               type="button"
-              onClick={handleLike}
+              onClick={() => void handleLike()}
               className={`inline-flex items-center gap-1.5 py-1.5 px-2 -ml-2 rounded-lg text-xs font-medium transition-colors ${
                 post.isLiked
                   ? "text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40"
@@ -332,12 +373,14 @@ export function PostCard({
               <Heart
                 className={`w-4 h-4 ${post.isLiked ? "fill-current" : ""}`}
               />
-              <span className="font-mono tabular-nums">{post.likesCount}</span>
+              <span className="font-mono tabular-nums">
+                {post.likesCount}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setCommentsOpen((o) => !o)}
+              onClick={() => setCommentsOpen((open) => !open)}
               className={`inline-flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors ${
                 commentsOpen
                   ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40"
@@ -366,12 +409,14 @@ export function PostCard({
               }`}
             >
               <Repeat2 className="w-4 h-4" />
-              <span className="font-mono tabular-nums">{post.sharesCount}</span>
+              <span className="font-mono tabular-nums">
+                {post.sharesCount}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={handleCopyLink}
+              onClick={() => void handleCopyLink()}
               className="inline-flex items-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               {copied ? (
@@ -388,7 +433,6 @@ export function PostCard({
             </button>
           </div>
 
-          {/* Expandable Comments Section */}
           {commentsOpen && (
             <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
               {(post.comments || []).length === 0 ? (
@@ -410,25 +454,33 @@ export function PostCard({
                           size="xs"
                         />
                       </button>
+
                       <div className="flex-1 min-w-0 bg-zinc-50 dark:bg-zinc-950/60 rounded-lg px-3 py-2 border border-zinc-200/70 dark:border-zinc-800">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 text-xs">
                             <button
                               type="button"
-                              onClick={() => onOpenProfile(cmt.author.username)}
+                              onClick={() =>
+                                onOpenProfile(cmt.author.username)
+                              }
                               className="font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
                             >
                               {cmt.author.displayName}
                             </button>
+
                             <span className="text-zinc-400">·</span>
+
                             <span className="font-mono tabular-nums text-zinc-500">
                               {formatRelativeTime(cmt.createdAt)}
                             </span>
                           </div>
+
                           {(currentUser?.id === cmt.userId || isOwner) && (
                             <button
                               type="button"
-                              onClick={() => handleDeleteComment(cmt.id)}
+                              onClick={() =>
+                                void handleDeleteComment(cmt.id)
+                              }
                               aria-label="Delete comment"
                               className="text-zinc-400 hover:text-red-600 transition-colors"
                             >
@@ -436,6 +488,7 @@ export function PostCard({
                             </button>
                           )}
                         </div>
+
                         <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300 break-words">
                           {cmt.content}
                         </p>
@@ -455,10 +508,13 @@ export function PostCard({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder={
-                    currentUser ? "Write a comment..." : "Sign in to comment..."
+                    currentUser
+                      ? "Write a comment..."
+                      : "Sign in to comment..."
                   }
                   className="flex-1 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-sm text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
+
                 <button
                   type="submit"
                   disabled={submittingComment || !commentText.trim()}

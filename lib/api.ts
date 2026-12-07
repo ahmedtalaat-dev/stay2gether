@@ -1,3 +1,4 @@
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://stay2gether-api.vercel.app/";
 
@@ -53,29 +54,43 @@ export async function uploadMediaFile(
   });
 }
 
-export function formatRelativeTime(iso: string): string {
-  const date = new Date(iso);
+export function formatRelativeTime(dateString: string): string {
+  const date = new Date(dateString);
+  const timestamp = date.getTime();
 
-  if (Number.isNaN(date.getTime())) return "";
+  if (!Number.isFinite(timestamp)) return "";
 
-  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.now() - timestamp) / 1000),
+  );
 
-  if (diffSec < 45) return "now";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
-  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d`;
+  if (seconds < 60) return "now";
 
-  return date.toLocaleDateString("en-US", {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+
+  return date.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
+    year:
+      date.getFullYear() !== new Date().getFullYear()
+        ? "numeric"
+        : undefined,
   });
 }
 
-export function isSafeExternalUrl(url: string): boolean {
+export function isSafeExternalUrl(value: string): boolean {
   try {
-    const parsed = new URL(url);
+    const url = new URL(value);
 
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
+    return url.protocol === "http:" || url.protocol === "https:";
   } catch {
     return false;
   }

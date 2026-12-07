@@ -1,3 +1,4 @@
+
 "use client";
 
 import { ImagePlus, Loader2, Video, X } from "lucide-react";
@@ -9,7 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { apiFetch, uploadMediaFile } from "../lib/api";
-import type { PostItem, UserProfile } from "../types/index.ts";
+import type { PostItem, UserProfile } from "../types";
 import { Avatar } from "./Avatar";
 
 interface PostComposerProps {
@@ -34,6 +35,7 @@ export function PostComposer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File) => {
@@ -41,14 +43,32 @@ export function PostComposer({
       onRequireAuth();
       return;
     }
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "video/mp4",
+      "video/webm",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Choose a supported image or video file.");
+      return;
+    }
+
     setError("");
     setUploading(true);
+
     try {
       const uploaded = await uploadMediaFile(file, token);
       setMediaUrl(uploaded.url);
       setMediaType(uploaded.mediaType);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Media upload failed.");
+      setError(
+        err instanceof Error ? err.message : "Media upload failed.",
+      );
     } finally {
       setUploading(false);
     }
@@ -56,27 +76,38 @@ export function PostComposer({
 
   const onFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) void handleFile(file);
+
+    if (file) {
+      void handleFile(file);
+    }
+
     e.target.value = "";
   };
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
+
     const file = e.dataTransfer.files?.[0];
-    if (file) void handleFile(file);
+
+    if (file) {
+      void handleFile(file);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
     if (!token || !currentUser) {
       onRequireAuth();
       return;
     }
+
     if (!content.trim() && !mediaUrl) return;
 
     setError("");
     setSubmitting(true);
+
     try {
       const res = await apiFetch<{ post: PostItem }>("/api/posts", {
         method: "POST",
@@ -87,12 +118,16 @@ export function PostComposer({
           mediaType,
         }),
       });
+
       setContent("");
       setMediaUrl(null);
       setMediaType(null);
+
       onPostCreated(res.post);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not publish post.");
+      setError(
+        err instanceof Error ? err.message : "Could not publish post.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -110,6 +145,7 @@ export function PostComposer({
             message creators live.
           </p>
         </div>
+
         <button
           type="button"
           onClick={onRequireAuth}
@@ -144,6 +180,7 @@ export function PostComposer({
           name={currentUser.displayName}
           size="md"
         />
+
         <div className="flex-1 min-w-0">
           <textarea
             rows={3}
@@ -174,6 +211,7 @@ export function PostComposer({
               >
                 <X className="w-4 h-4" />
               </button>
+
               {mediaType === "video" ? (
                 <video
                   src={mediaUrl}
@@ -207,6 +245,7 @@ export function PostComposer({
                 onChange={onFileChange}
                 className="sr-only"
               />
+
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -216,6 +255,7 @@ export function PostComposer({
                 <ImagePlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Photo</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -231,14 +271,19 @@ export function PostComposer({
               <span className="text-xs font-mono tabular-nums text-zinc-400">
                 {content.length}/600
               </span>
+
               <button
                 type="submit"
                 disabled={
-                  submitting || uploading || (!content.trim() && !mediaUrl)
+                  submitting ||
+                  uploading ||
+                  (!content.trim() && !mediaUrl)
                 }
                 className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5"
               >
-                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {submitting && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
                 <span>Publish</span>
               </button>
             </div>
