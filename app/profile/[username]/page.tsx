@@ -1,10 +1,11 @@
 "use client";
 
+import { Suspense } from "react";
 import { useParams } from "next/navigation";
 import { ProfileView } from "../../../components/ProfileView";
 import { useAuth } from "../../../context/AuthContext";
 
-export default function ProfilePage() {
+function ProfilePageContent() {
   const params = useParams<{ username: string }>();
   const username = decodeURIComponent(params?.username || "");
 
@@ -46,5 +47,13 @@ export default function ProfilePage() {
         );
       }}
     />
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-zinc-500">Loading profile...</div>}>
+      <ProfilePageContent />
+    </Suspense>
   );
 }

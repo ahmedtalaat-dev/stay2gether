@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface AvatarProps {
   src?: string | null;
@@ -25,11 +25,7 @@ export function Avatar({
   isOnline,
   className = "",
 }: AvatarProps) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const safeName =
     typeof name === "string" && name.trim() ? name.trim() : "User";
@@ -41,7 +37,7 @@ export function Avatar({
       .map((part) => part[0]?.toUpperCase() || "")
       .join("") || "?";
 
-  const showImg = Boolean(src) && !failed;
+  const showImg = Boolean(src) && failedSrc !== src;
 
   return (
     <div className={`relative inline-flex shrink-0 select-none ${className}`}>
@@ -50,7 +46,7 @@ export function Avatar({
           src={src!}
           alt={safeName}
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src ?? "__missing__")}
           className={`${SIZE_CLASSES[size]} rounded-full object-cover border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900`}
         />
       ) : (
